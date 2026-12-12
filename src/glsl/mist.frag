@@ -1,3 +1,4 @@
+uniform int samples;
 uniform highp sampler3D eddies;
 uniform float now, odour, keyPower;
 float noise3(vec3 p){return textureLod(eddies,p/64.,0.).r;}
@@ -29,11 +30,12 @@ void main(){
     if(radius2<=0.){gl_FragColor=vec4(0.);return;}
     float span=sqrt(radius2), start=max(.0,closest-span);
     end=min(end,closest+span);
-    float stride=(closest+span-start)/50.;
+    float stride=(closest+span-start)/float(samples);
     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    if(samples<30)jitter=mix(.5,jitter,.36);
     float trans=1.;
     vec3 light=vec3(0.);
-    for(int i=0;i<50;i++){
+    for(int i=0;i<samples;i++){
         float dist=start+(float(i)+jitter)*stride;
         if(dist>end)break;
         vec3 p=eye+rd*dist;

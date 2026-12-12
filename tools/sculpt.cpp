@@ -1,4 +1,5 @@
 // c++ -O3 -std=c++17 -pthread tools/sculpt.cpp -o /tmp/sculpt && /tmp/sculpt
+// Add -DQUICK to emit public/data/{quick,soft}.bin for first interaction.
 // Swept, tapered clay, surface nets and deterministic cosine-ray irradiance.
 #include <algorithm>
 #include <array>
@@ -38,9 +39,18 @@ template<class F>void parallel(int count,F fn) {
         workers.emplace_back([&]{for(;;){int k=next++;if(k>=count) break;fn(k);}});
     for(auto &th:workers) th.join();
 }
-constexpr int N=186, NN=N*N, K=N*N*N;
-constexpr float step=3.52f/N;
+#ifdef QUICK
+// Centre one lattice point on the narrow tip to keep it on the coarser grid.
+constexpr int N=72, W=160;
+const V origin={-1.775f,-.35f,-1.79f};
+const char *meshPath="public/data/quick.bin", *floorPath="public/data/soft.bin";
+#else
+constexpr int N=186, W=384;
 const V origin={-1.76f,-.36f,-1.76f};
+const char *meshPath="public/data/coil.bin", *floorPath="public/data/light.bin";
+#endif
+constexpr int NN=N*N, K=N*N*N;
+constexpr float step=3.52f/N;
 vector<float> field(K,.5f);
 V at(int i){return origin+V{float(i%N),float(i/N%N),float(i/NN)}*step;}
 float sdf(V pos){
@@ -82,6 +92,9 @@ void draw() {
             x=mixf(x,.079f-.34f*powf((f-12)/3,2.9f),w);
             z=mixf(z,.065f,w); y=mixf(y,2.29f+.09f*(f-15),w);
         }
+#ifdef QUICK
+        r+=.016f*sm((f-14.4f)/.55f);
+#endif
         stroke.push_back({{.91f*x+.414f*z,y,-.414f*x+.91f*z},r});
     }
 }
@@ -188,22 +201,33 @@ int main(){
         V p=pts[i],n=normal(p);
         Light light=lights(p,n,128);
         float values[]={p.x,p.y,p.z,n.x,n.y,n.z};
-        for(int j=0;j<6;j++)v[7*i+j]=int16_t(round(values[j]*(j<3?12000:32767)));
+        for(int j=0;j<6;j++){
+#ifdef QUICK
+            // Keep the full decoder's scale. Dropping low bits improves gzip
+            // and bounds position errors to 1/1500 in each dimension.
+            int q=j<3?16:256;
+            int val=int(round(values[j]*(j<3?12000:32767)/q))*q;
+            v[7*i+j]=int16_t(clamp(val,-32768,32768-q));
+#else
+            v[7*i+j]=int16_t(round(values[j]*(j<3?12000:32767)));
+#endif
+        }
         v[7*i+6]=light[0]+256*light[1];
     });
-    FILE* m=fopen("public/data/coil.bin","wb");
+    FILE* m=fopen(meshPath,"wb");
+    if(!m)return 1;
     unsigned count=pts.size();
     fwrite(&count,4,1,m);fwrite(v.data(),2,v.size(),m);
     // Indices relative to the last surface-net cell, in scan order.
     int prev=0;
     for(int index:tris){int16_t delta=index-prev;if(delta!=index-prev)abort();fwrite(&delta,2,1,m);prev=index;}
     fclose(m);
-    const int W=384;
     vector<Light> ground(W*W);
     parallel(W*W,[&](int i){
         V p={((i%W+.5f)/W-.5f)*7.f,0,((i/W+.5f)/W-.5f)*7.f};
         ground[i]=p.len()>3.36f?Light{255,255}:lights(p,{0,1,0},144);
     });
-    FILE* g=fopen("public/data/light.bin","wb");
+    FILE* g=fopen(floorPath,"wb");
+    if(!g)return 1;
     fwrite(ground.data(),2,ground.size(),g);fclose(g);
 }

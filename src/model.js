@@ -1,23 +1,43 @@
 import * as T from 'three'
 import { MeshBVH, MeshBVHUniformStruct, FloatVertexAttributeTexture } from 'three-mesh-bvh'
 
-async function loadData(name) {
-  const payload=window.bianbianData?.[name]
-  if(payload){
-    const bytes=atob(payload)
-    const raw=new Uint8Array(bytes.length)
-    for(let i=0;i<bytes.length;i++)raw[i]=bytes.charCodeAt(i)
-    return raw.buffer
+import {gunzipSync} from 'fflate'
+
+// One compressed packet per detail level. Network requests for the interactive
+// packet start in parallel with Three.js, before the application executes.
+async function packet(full){
+  const encoded=window.bianbianData?.[full?'hd':'lite']
+  let bytes
+  if(encoded){
+    const raw=atob(encoded)
+    bytes=new Uint8Array(raw.length)
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  }else{
+    const url=full?window.assetsHD:window.assetsLite
+    if(!url)return null
+    const res=await fetch(url,{priority:full?'low':'high'})
+    if(!res.ok)throw Error('资源不可用 '+res.status)
+    bytes=new Uint8Array(await res.arrayBuffer())
   }
-  const res=await fetch('./data/'+name+'.bin')
-  if(!res.ok) throw Error('模型资源不可用 '+res.status)
-  return res.arrayBuffer()
+  const raw=gunzipSync(bytes)
+  const sizes=new DataView(raw.buffer,raw.byteOffset,20)
+  let offset=20
+  return Array.from({length:5},(_,i)=>{
+    const start=offset
+    offset+=sizes.getUint32(4*i,true)
+    return raw.slice(start,offset).buffer
+  })
 }
-async function image(name) {
-  const texture=await new T.TextureLoader().loadAsync(window.bianbianData?.[name] ?? './maps/'+name+'.jpg')
-  texture.wrapS=texture.wrapT=T.RepeatWrapping
-  if(name==='albedo')texture.colorSpace=T.SRGBColorSpace
-  return texture
+async function image(src,color){
+  const url=typeof src==='string'?src:URL.createObjectURL(new Blob([src],{type:'image/webp'}))
+  try{
+    const t=await new T.TextureLoader().loadAsync(url)
+    t.wrapS=t.wrapT=T.RepeatWrapping
+    if(color)t.colorSpace=T.SRGBColorSpace
+    return t
+  }finally{
+    if(typeof src!=='string')URL.revokeObjectURL(url)
+  }
 }
 function geometryFrom(bytes,height) {
   const count=new Uint32Array(bytes,0,1)[0]
@@ -55,11 +75,16 @@ function geometryFrom(bytes,height) {
   g.setAttribute('normal',new T.BufferAttribute(n,3))
   g.setAttribute('lightData',new T.BufferAttribute(lit,2))
   g.setIndex(new T.BufferAttribute(indices,1))
+  return {g,attr}
+}
+export function tracingMaps(model){
+  if(model.tree)return
+  const {g,attr}=model
   const tree=new MeshBVHUniformStruct()
   tree.updateFrom(new MeshBVH(g,{maxLeafTris:6,maxDepth:30}))
   const vertexLight=new FloatVertexAttributeTexture()
   vertexLight.updateFrom(new T.BufferAttribute(attr,4))
-  return {g,tree,vertexLight}
+  Object.assign(model,{tree,vertexLight})
 }
 
 // Keep the height map as one channel on the GPU. Decode in rows so the
@@ -87,17 +112,17 @@ function asSingleChannel(texture) {
   return h
 }
 
-export async function loadModel(progress) {
-  let loaded=0
-  const tasks=[loadData('coil'),loadData('light'),image('albedo'),image('orm'),image('height')]
-  const [bytes,ground,pigment,orm,relief]=await Promise.all(tasks.map(async t=>{
-    const data=await t
-    progress(++loaded)
-    return data
-  }))
-  const {g,tree,vertexLight}=geometryFrom(bytes,relief)
-  const floorLight=new T.DataTexture(new Uint8Array(ground),384,384,T.RGFormat)
+export async function loadModel(full=false){
+  const data=await packet(full)
+  const [bytes,ground,...images]=data||await Promise.all([
+    ...[full?'coil':'quick',full?'light':'soft'].map(n=>fetch('./data/'+n+'.bin').then(r=>r.arrayBuffer())),
+    ...['albedo','orm','height'].map(n=>'./maps/'+n+(full?'-full':'-small')+'.webp')
+  ])
+  const [pigment,orm,relief]=await Promise.all(images.map((src,i)=>image(src,i===0)))
+  const {g,attr}=geometryFrom(bytes,relief)
+  const size=Math.sqrt(ground.byteLength/2)
+  const floorLight=new T.DataTexture(new Uint8Array(ground),size,size,T.RGFormat)
   floorLight.minFilter=floorLight.magFilter=T.LinearFilter
   floorLight.needsUpdate=true
-  return {g,tree,vertexLight,pigment,orm,relief:asSingleChannel(relief),floorLight}
+  return {g,attr,pigment,orm,relief:asSingleChannel(relief),floorLight,tree:null,vertexLight:null}
 }

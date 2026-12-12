@@ -9,14 +9,14 @@ vec3 softboxes(vec3 r) {
 // March the reflected ray through projected depth. Only trust continuous,
 // in-frame intersections. Reproject each step to account for perspective.
 vec4 screenRay(vec3 ro,vec3 rd) {
-    float t=.006,stepSize=.022;
-    for(int i=0;i<49;i++){
-        float prev=t;t+=stepSize;stepSize*=1.063;
+    float t=.006,stepSize=.037;
+    for(int i=0;i<28;i++){
+        float prev=t;t+=stepSize;stepSize*=1.105;
         vec3 s=project(ro+t*rd);
         if(any(lessThanEqual(s,vec3(.0)))||any(greaterThanEqual(s,vec3(1.))))break;
         float d=textureLod(depthTex,s.xy,0.).r;
         if(s.z>=d){
-            for(int j=0;j<6;j++){
+            for(int j=0;j<5;j++){
                 float mid=.5*(prev+t);
                 vec3 uv=project(ro+mid*rd);
                 if(uv.z>textureLod(depthTex,uv.xy,0.).r)t=mid;
@@ -28,6 +28,9 @@ vec4 screenRay(vec3 ro,vec3 rd) {
             float miss=length(hit-(ro+t*rd));
             vec2 edge=abs(uv.xy*2.-1.);
             float confidence=(1.-smoothstep(.012,.05,miss))*(1.-smoothstep(.89,.998,max(edge.x,edge.y)));
+            // Without a BVH fallback the nearest surface at a depth discontinuity
+            // gives a more stable edge than breaking the reflection into holes.
+            if(useRT<.5)confidence=1.-smoothstep(.89,.998,max(edge.x,edge.y));
             return vec4(textureLod(colorTex,uv.xy,.0).rgb,confidence);
         }
     }
@@ -38,6 +41,7 @@ vec3 reflected(vec3 p,vec3 r) {
     if(r.y<0.)return vec3(.21,.23,.26);
     vec4 ssr=vec4(0.);
     if(useSSR>.5)ssr=screenRay(p,r);
+    #ifdef TRACE_RAYS
     if(useRT>.5 && ssr.a<.999){
         uvec4 face;vec3 gn,bary;
         float dist=1e5,side=1.;
@@ -46,9 +50,10 @@ vec3 reflected(vec3 p,vec3 r) {
             vec2 irr=vec2(attr.w,0.);
             vec3 n=normalize(attr.xyz);
             irr.y=smoothstep(.03,.4,n.y)*irr.x;
-            light=shade(p+dist*r,n,-r,irr,4.,1.);
+            light=shade(p+dist*r,n,-r,irr,log2(float(textureSize(relief,0).x))-8.,1.);
         }
     }
+    #endif
     return mix(light,ssr.rgb,ssr.a);
 }
 vec3 water(vec3 p,vec3 d,vec3 base,float ao,vec2 uv,float h){
@@ -56,7 +61,7 @@ vec3 water(vec3 p,vec3 d,vec3 base,float ao,vec2 uv,float h){
     vec2 grad=vec2(textureLod(wetTex,uv+ofs,0.).r-textureLod(wetTex,uv-ofs,0.).r,
         textureLod(wetTex,uv+ofs.yx,0.).r-textureLod(wetTex,uv-ofs.yx,0.).r);
     vec2 ripple=vec2(sin(p.z*15.+sin(p.x*32.)),cos(p.x*24.+sin(p.z*13.)));
-    vec2 wrinkle=textureLod(orm,p.xz*.71,5.).rg-vec2(.94,.44);
+    vec2 wrinkle=textureLod(orm,p.xz*.71,log2(float(textureSize(orm,0).x))-7.).rg-vec2(.94,.44);
     vec2 g=-grad*.79+ripple*.005+wrinkle*.119;
     vec3 n=normalize(vec3(g.x,1.,g.y));
     vec3 r=reflect(d,n);

@@ -1,6 +1,8 @@
 uniform sampler2D pigment, orm, relief;
 uniform float keyPower, useRT;
+#ifdef TRACE_RAYS
 uniform BVH tree;
+#endif
 uniform sampler2D vertexLight;
 const vec3 lamp=vec3(-.35,5.2,.53);
 const vec3 warm=vec3(1.0,.958,.883);
@@ -14,7 +16,7 @@ vec3 triplanar(sampler2D tex,vec3 p,vec3 w,float lod) {
     return textureLod(tex,p.zy,lod).rgb*w.x+textureLod(tex,p.xz,lod).rgb*w.y+textureLod(tex,p.xy,lod).rgb*w.z;
 }
 vec2 slopes(vec2 p,float lod) {
-    float s=exp2(lod)/4096.;
+    float s=exp2(lod)/float(textureSize(relief,0).x);
     vec2 o=vec2(s,0);
     float x=textureLod(relief,p+o,lod).r-textureLod(relief,p-o,lod).r;
     float y=textureLod(relief,p+o.yx,lod).r-textureLod(relief,p-o.yx,lod).r;

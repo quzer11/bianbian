@@ -11,6 +11,13 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="midge" viewBox="0 0 48 36">
+      <path d="m22 20-10 3-8 8m19-11-1 7-4 6m11-13 4 6 8 2m-9-14 9-3" stroke="#332928" stroke-width="1.3" fill="none"/>
+      <ellipse cx="17" cy="19" rx="10" ry="5.3" fill="#192d31"/>
+      <ellipse cx="25" cy="16" rx="7.7" ry="6.8" fill="#182023"/>
+      <path d="M24 13C-5-10-4 16 24 15M24 13C17-8 8 2 24 14" fill="#d5e1e4" fill-opacity=".63" stroke="#687476" stroke-width=".6"/>
+      <circle cx="33" cy="15" r="5" fill="#552321"/><circle cx="33" cy="13.5" r="3" fill="#a33b2a"/><circle cx="32" cy="12" r="1.2" fill="#f8d4b3"/>
+    </symbol>
     <symbol id="swirl" viewBox="0 0 40 40">
       <path d="M9.1 23c-3.6-3.7-.3-7.4 5.1-9 5-1.5 6.3-5.5 3.6-10 7.9.9 12.4 7.7 8 12.3-2.4 2.6-6.5 3.3-10 3.5"/>
       <path d="M27.7 14c3.3.6 5.7 3.2 4.4 6.4-1.4 3.8-8.2 6.5-18.7 6.5M30.9 22.6c4.7.5 6.8 3.7 5.7 7-1.3 4.1-8 5.5-16.5 5.5C9.7 35.1 3 33.3 3 28.5c0-4.6 5-6.3 8.3-6.7"/>
@@ -33,20 +40,29 @@
         <button id="fullscreen" aria-label="全屏"><svg><use href="#expand"/></svg></button>
       </div>
     </header>
-    <div id="load" role="status"><svg><use href="#swirl"/></svg>
-      <progress max="6" value="0" aria-label="加载进度"></progress>
-      <span id="status">正在加载场景</span>
+    <div id="opening">
+      <div id="firstFrame" aria-hidden="true">
+        <img src="./data/opening.webp" width="1320" height="1650" alt="" fetchpriority="high">
+        <svg style="--x:27.31%;--y:52.53%;--t:2.5s;--a:-12deg;--d:1"><use href="#midge"/></svg>
+        <svg style="--x:38.14%;--y:39.98%;--t:1.4s;--a:15deg;--d:1"><use href="#midge"/></svg>
+        <svg style="--x:68.79%;--y:45.61%;--t:1.9s;--a:6deg;--d:-1"><use href="#midge"/></svg>
+        <svg style="--x:64.82%;--y:39.56%;--t:2.8s;--a:-9deg;--d:-1"><use href="#midge"/></svg>
+        <svg style="--x:42.81%;--y:50.09%;--t:1.6s;--a:8deg;--d:1"><use href="#midge"/></svg>
+        <svg style="--x:72.29%;--y:57.72%;--t:2.3s;--a:16deg;--d:-1"><use href="#midge"/></svg>
+      </div>
+      <span id="status" role="status" hidden></span>
     </div>
     <div class="dock controls">
       <section id="panel" aria-label="场景设置" hidden>
         <div class="panel-heading"><h2>场景设置</h2><button id="close" aria-label="关闭"><svg><use href="#dismiss"/></svg></button></div>
+        <label>高清模式 <small id="modeInfo" aria-live="polite">4K</small><input data-key="hd" type="checkbox" role="switch"></label>
         <label>顶光强度<input data-key="keyPower" type="range" min="0" max="1.8" step=".01" value="1"><output>100%</output></label>
         <label>臭气浓度<input data-key="odour" type="range" min="0" max="2.8" step=".01" value="1"><output>100%</output></label>
         <hr>
         <label>苍蝇<input data-key="flies" type="checkbox" role="switch" checked></label>
         <label>地面积水<input data-key="hasWater" type="checkbox" role="switch" checked></label>
         <label>屏幕空间反射 <small>SSR</small><input data-key="useSSR" type="checkbox" role="switch" checked></label>
-        <label>实时光线追踪<input data-key="useRT" type="checkbox" role="switch" checked></label>
+        <label>实时光线追踪<input data-key="useRT" type="checkbox" role="switch"></label>
       </section>
       <nav aria-label="场景控制">
         <button id="animate" aria-label="暂停动画"><svg><use href="#pause"/></svg></button>

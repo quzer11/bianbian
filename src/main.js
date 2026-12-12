@@ -55,9 +55,22 @@ function bind(engine){
         panel.querySelector('[data-key="useSSR"]').disabled=!input.checked
       }
     }
-    input.oninput=()=>{
+    input.oninput=async()=>{
       refresh()
-      engine.set(input.dataset.key,slider?input.value:input.checked)
+      if(input.dataset.key==='hd'){
+        const info=byId('modeInfo'), requested=input.checked
+        info.textContent=requested?'4K 准备中':'4K'
+        try{
+          await engine.quality(requested)
+          if(input.checked!==requested)return
+          info.textContent='4K'
+          panel.querySelector('[data-key="useRT"]').checked=viewer.dataset.trace==='true'
+        }catch(error){
+          console.warn(error)
+          input.checked=false
+          info.textContent='暂时不可用'
+        }
+      }else engine.set(input.dataset.key,slider?input.value:input.checked)
     }
     refresh()
   }
@@ -79,30 +92,28 @@ function bind(engine){
     if(e.code==='KeyF'&&!full.hidden)full.click()
   })
 }
-const progress=document.querySelector('progress')
+const statusText=byId('status')
 async function start(){
   try{
-    const engine=await setup(viewer,n=>{
-      progress.value=n
-      if(n===5)byId('status').textContent='正在计算光照'
-    })
-    delete window.bianbianData
+    const engine=await setup(viewer)
     bind(engine)
-    progress.value=6
-    requestAnimationFrame(()=>document.body.classList.add('ready'))
+    requestAnimationFrame(()=>{
+      document.body.classList.add('ready')
+      performance.mark('interactive-3d')
+      setTimeout(()=>{byId('firstFrame').hidden=true},300)
+    })
   }catch(err){
     console.error(err)
-    progress.hidden=true
-    const fallback=window.bianbianData?.poster ?? './data/poster.jpg'
-    byId('load').style.backgroundImage='url("'+fallback+'")'
-    byId('load').classList.add('fallback')
-    byId('status').textContent='当前为静态预览。启用 WebGL 2 和硬件加速后可旋转查看。'
+    statusText.hidden=false
+    statusText.textContent=viewer.getContext('webgl2')
+      ?'暂时无法进入互动模式，请刷新页面重试。'
+      :'当前为预览模式。开启 WebGL 2 和硬件加速后可旋转查看。'
   }
 }
 viewer.addEventListener('webglcontextlost',event=>{
   event.preventDefault()
+  byId('firstFrame').hidden=false
   document.body.classList.remove('ready')
-  byId('status').textContent='正在恢复图形环境'
 })
 viewer.addEventListener('webglcontextrestored',()=>location.reload())
 start()

@@ -1,10 +1,16 @@
 # bianbian
 
-[打开场景](https://quzer11.github.io/bianbian/) · [下载独立 HTML](https://github.com/quzer11/bianbian/raw/refs/heads/main/index.html)
+[打开场景](https://quzer11.github.io/bianbian/?v=2)
 
 在纯白展台上观察一圈盘起的大便、六只苍蝇和地上的水迹。桌面端拖动旋转，滚轮缩放。手机上用单指旋转、双指缩放。按空格暂停或继续动画，按 R 恢复机位，按 F 切换全屏。相机按钮会保存不含界面的 PNG。
 
-`main` 分支只存放可独立打开的 `index.html`，无需网络、服务器或额外文件。当前 `source` 分支保留源码和原创资产。交互模式需要 WebGL 2，图形环境不可用时显示本场景的静态预览。
+## 显示和性能
+
+网页把场景首帧和飞虫动画内嵌在约 44 KB 的首页里，浏览器可在下载 Three.js 和模型时直接显示画面。轻量模式默认使用 29,268 个三角面、512² 预览材质、预计算的光照和 SSR。动画以每秒 30 帧为上限，体积雾独立降频。连续掉帧时会下调绘制分辨率。标签页隐藏时停止渲染。
+
+打开「调节」可独立开启实时光线追踪，也可选择「高清模式」获取 203,196 个三角面的模型与 4K 贴图。进入高清模式会同步开启光追。为降低移动视角时的开销，反射射线在镜头停稳后计算，转动过程保留 SSR。
+
+`main` 分支存放网页和按需获取的资源，`source` 分支保留源码、离线打包脚本和程序生成的素材。交互模式需要 WebGL 2，图形环境不可用时仍可看到预览。
 
 ## 画面如何生成
 
@@ -15,7 +21,7 @@
 - `src/glsl/mist.frag` 在场景深度之前沿视线积分三维密度场，计算两股随时间上升的气流与聚光灯下的单次散射。六只苍蝇由代码建模，采用分步积分、限速转向、避让、悬停和落地行为。顶光中的尘粒和翅膀各自独立运动。
 - 镜头与材质保持静止时复用主体和地面的渲染结果，只更新昆虫、微粒和体积效果。移动端按屏幕像素预算调整渲染尺寸。4K 指材质分辨率，导出的 PNG 使用当前画布分辨率。
 
-全部视觉素材在项目中生成。独立文件内保留 Three.js 与 three-mesh-bvh 的许可声明。
+全部视觉素材在项目中生成。网页脚本和独立文件内保留 Three.js、three-mesh-bvh 与 fflate 的许可声明。
 
 ## 本地开发
 
@@ -26,15 +32,18 @@ npm ci
 npm run dev
 ```
 
-运行 `npm run build` 会重新生成 `dist/index.html`。打包器将 Three.js、BVH、GLSL、样式、模型、光照数据和贴图全部内嵌到这个文件中。
+运行 `npm run build` 会生成 `web/` 下的网页与分离的轻量和高清资源包，以及独立的 `dist/index.html`。独立文件内嵌两档画质的全部数据，可直接离线打开。网页通过文件名中的内容哈希区分不同版本。
 
 如需从头生成材质、几何体和光照缓存，先准备 Python 3、NumPy、Pillow 与 C++17 编译器，然后在项目根目录运行以下命令。仓库已经包含生成结果，可直接构建页面。
 
 ```sh
 python3 tools/generate_maps.py
+node tools/quick-maps.mjs
 c++ -std=c++17 -O3 -pthread tools/sculpt.cpp -o /tmp/bianbian-sculpt
 /tmp/bianbian-sculpt
+c++ -std=c++17 -O3 -pthread -DQUICK tools/sculpt.cpp -o /tmp/bianbian-lite
+/tmp/bianbian-lite
 npm run build
 ```
 
-静态预览 `public/data/poster.jpg` 来自同一场景的相机按钮截图。
+首帧 `public/data/opening.webp` 来自本场景的宽视野渲染，等效垂直视野为默认画面的 2.2 倍。飞虫由内嵌 SVG 先呈现，交互就绪后由实时三维模型接替。
