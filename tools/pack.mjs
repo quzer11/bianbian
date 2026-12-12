@@ -26,12 +26,10 @@ const makePacket=full=>{
 const lite=makePacket(false), hd=makePacket(true)
 const notices=['three','three-mesh-bvh','fflate'].map(name=>readFileSync('node_modules/'+name+'/LICENSE','utf8')).join('\n')
 const js='/*!\n'+notices+'*/\n'+jsFile.code.replace(/<\/script/gi,'<\\/script')
-const poster='data:image/webp;base64,'+readFileSync('public/data/opening.webp','base64')
-const page=htmlFile.source
-  .replace(/<link rel="stylesheet"[^>]*>/,()=>'<style>'+cssFile.source+'</style>')
-  .replace(/<script [^>]*src=[^>]*><\/script>/,'')
-  .replace('./data/opening.webp',poster)
-if(!page.includes(poster))throw Error('Opening frame not embedded')
+const source=readFileSync('index.html','utf8')
+const parts=source.match(/<body>([\s\S]*)<script type="module"/)[1]
+const elements=parts.replace(/<div id="firstFrame"[\s\S]*?<\/div>/,'<div id="firstFrame"></div>')
+const app='document.head.insertAdjacentHTML("beforeend",'+JSON.stringify('<style>'+cssFile.source+'</style>')+');document.body.innerHTML='+JSON.stringify(elements)+';\n'+js
 mkdirSync('dist',{recursive:true})
 mkdirSync('web',{recursive:true})
 function asset(id,data,suffix){
@@ -41,18 +39,43 @@ function asset(id,data,suffix){
   console.log(file,Buffer.byteLength(data))
   return file
 }
-const run=asset('scene',js,'.js')
+const run=asset('scene',app,'.js')
 const first=asset('model',lite,'.bin')
 const large=asset('detail',hd,'.bin')
-const web=page.replace('</title>',()=>'</title>\n'+
-  '<link rel="preload" href="'+first+'" as="fetch" crossorigin>\n'+
-  '<link rel="modulepreload" href="'+run+'">\n'+
-  '<script>window.assetsLite="'+first+'";window.assetsHD="'+large+'"</script>')
-  .replace('</body>',()=>'<script type="module" src="'+run+'" onerror="const s=document.getElementById(\'status\');s.textContent=\'网络较慢，刷新可重新尝试进入互动模式。\';s.hidden=false"></script>\n</body>')
-const offline=page.replace('</body>',()=>'<script>window.bianbianData='+JSON.stringify({
-  lite:lite.toString('base64'),hd:hd.toString('base64')
-})+'</script>\n<script type="module">'+js+'</script>\n</body>')
-if(/<script [^>]*src=|<link [^>]*stylesheet/.test(offline))throw Error('Unbundled dependency')
+
+// Only the opening angle is embedded on the mobile landing page. Split the
+// source atlas into frames to avoid a large 3960x3300 bitmap allocation.
+import sharp from 'sharp'
+import {transform} from 'esbuild'
+const atlas=readFileSync('public/data/turn.webp')
+const frames=[]
+const header=Buffer.alloc(23*4)
+for(let i=1;i<24;i++){
+  const data=await sharp(atlas).extract({left:i%6*660,top:Math.floor(i/6)*825,width:660,height:825})
+    .webp({quality:55,effort:4}).toBuffer()
+  header.writeUint32LE(data.length,(i-1)*4)
+  frames.push(data)
+}
+const turn=Buffer.concat([header,...frames])
+const turnsFile=asset('angles',turn,'.bin')
+const poster=await sharp('public/data/opening.webp').resize(704).webp({quality:54,effort:6}).toBuffer()
+const marks=source.match(/<svg class="symbols"[^>]*>([\s\S]*?)<\/svg>/)[1]
+const insects=source.match(/<div id="firstFrame"[^>]*>\s*<img[^>]*>([\s\S]*?)<\/div>/)[1]
+const shell=readFileSync('src/instant.html','utf8')
+  .replace('<!--SYMBOLS-->',marks.replace(/<symbol id="(?:tuning|dismiss|expand|shrink|shutter)"[^>]*>[\s\S]*?<\/symbol>/g,''))
+  .replace('<!--FLIES-->',insects)
+  .replace('POSTER','data:image/webp;base64,'+poster.toString('base64'))
+  .replace(/\n +/g,'')
+const script=(await transform(readFileSync('src/instant.js','utf8'),{minify:true,format:'iife',target:'es2020'})).code
+const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+const online=start+'<link rel="preload" href="'+first+'" as="fetch" crossorigin><script>window.miniHost=true;window.assetsLite="'+first+'";window.assetsHD="'+large+'"</script></head><body><script type="module" src="'+run+'" onerror="parent.failViewer()"></script></body></html>'
+const local=start+'</head><body><script>window.miniHost=true;window.bianbianData='+JSON.stringify({lite:lite.toString('base64'),hd:hd.toString('base64')})+'</script><script type="module">'+app+'</script></body></html>'
+function page(live,angles){
+  const code='const CONFIG='+JSON.stringify({live,angles}).replace(/<\/script/gi,'<\\/script')+';'+script
+  return shell.replace('/*START*/',()=>code)
+}
+const web=page(online,turnsFile)
+const offline=page(local,'data:application/octet-stream;base64,'+turn.toString('base64'))
 writeFileSync('dist/index.html',offline)
 writeFileSync('web/index.html',web)
-console.log('Local',Buffer.byteLength(offline),'Web',Buffer.byteLength(web),'GZ',gzipSync(web).length,'JS GZ',gzipSync(js).length)
+console.log('Local',Buffer.byteLength(offline),'Web',Buffer.byteLength(web),'GZ',gzipSync(web).length)

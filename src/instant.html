@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>bianbian</title>
+<link rel="icon" href="data:,">
+<style>
+*{margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{color:#28211e;overflow:hidden;font:14px 'Helvetica Neue','PingFang SC',sans-serif;user-select:none;-webkit-user-select:none}
+body,html,main,iframe{width:100%;height:100%;overscroll-behavior:none}
+main{touch-action:none;position:fixed;inset:0;overflow:hidden;background:#fff}
+[hidden]{display:none!important}
+h1{position:absolute;left:clamp(19px,3vw,42px);top:calc(clamp(23px,4vh,40px) + env(safe-area-inset-top));font-size:clamp(23px,3vw,27px);letter-spacing:-.056em;display:flex;align-items:center;gap:7px}
+svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+h1 svg{width:1.32em;height:1.32em;stroke-width:3;color:#59341f}
+#stage{position:absolute;left:50%;top:50%;width:min(176vh,193.83vw);width:min(176dvh,193.83vw);aspect-ratio:4/5;transform:translate(-50%,-50%) scale(var(--zoom,1));pointer-events:none}
+#stage img{width:100%;height:100%;display:block;mask-image:linear-gradient(90deg,transparent,#000 9% 91%,transparent)}
+#stage svg{position:absolute;left:var(--x);top:var(--y);width:2.4%;height:auto;aspect-ratio:4/3;fill:initial;stroke:none;transform:translate(-50%,-50%) scaleX(var(--d)) rotate(var(--a));animation:fly var(--t) ease-in-out infinite alternate}
+@keyframes fly{0%{translate:0 0}28%{translate:16% -28%}55%{translate:-18% -16%}76%{translate:64% -95%}100%{translate:50% -78%}}
+#stage.still svg{animation-play-state:paused}
+footer{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;text-align:center}
+p{font-size:12px;color:#756c66;margin-bottom:12px}
+nav,button{display:flex;align-items:center;justify-content:center;background:white;border:none;border-radius:40px}
+nav{border:1px solid #0001;padding:5px;box-shadow:0 4px 20px #2d1e1114}
+button{font:inherit;height:41px;width:43px;color:inherit;cursor:pointer}
+button:active,button[aria-pressed=true]{background:#f1edeb}
+i{width:1px;height:20px;background:#0002;margin:0 5px}
+#live{padding:0 13px;width:auto;font-weight:500;gap:6px}
+iframe{position:fixed;inset:0;opacity:0;border:none;pointer-events:none}
+iframe.active{opacity:1;pointer-events:auto}
+@media(max-height:510px){footer{bottom:10px}p{display:none}nav{padding:2px}button{height:36px}}
+</style></head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><!--SYMBOLS--></svg>
+<main>
+<div id="stage"><img id="picture" src="POSTER" alt="白色展台上的大便、苍蝇与水洼" fetchpriority="high"><!--FLIES--></div>
+<h1><svg><use href="#swirl"/></svg>bianbian</h1>
+<footer hidden>
+  <p id="tip" aria-live="polite">左右滑动旋转　双指缩放</p>
+  <nav>
+    <button id="playback" aria-label="暂停飞虫"><svg><use href="#pause"/></svg></button>
+    <button id="spin" aria-label="自动环绕" aria-pressed="false"><svg><use href="#orbit"/></svg></button>
+    <button id="resetView" aria-label="视角复位"><svg><use href="#home"/></svg></button>
+    <i></i>
+    <button id="live"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12l9-5M3 7l9 5"/></svg>实时 3D</button>
+  </nav>
+</footer>
+</main>
+<script>/*START*/</script>
+</body></html>

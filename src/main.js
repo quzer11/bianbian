@@ -97,13 +97,22 @@ async function start(){
   try{
     const engine=await setup(viewer)
     bind(engine)
+    if(window.miniHost){
+      const back=document.createElement('button')
+      back.textContent='‹ 轻量模式'
+      back.style.cssText='width:auto;padding:0 12px;background:#fff;border:1px solid #0001;pointer-events:auto;font-size:13px'
+      back.onclick=()=>window.parent.exitViewer()
+      document.querySelector('h1').replaceWith(back)
+    }
     requestAnimationFrame(()=>{
       document.body.classList.add('ready')
       performance.mark('interactive-3d')
+      if(window.miniHost)window.parent.enterViewer()
       setTimeout(()=>{byId('firstFrame').hidden=true},300)
     })
   }catch(err){
     console.error(err)
+    if(window.miniHost){window.parent.failViewer();return}
     statusText.hidden=false
     statusText.textContent=viewer.getContext('webgl2')
       ?'暂时无法进入互动模式，请刷新页面重试。'
