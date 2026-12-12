@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="转动、放大，看看白色展台上盘旋的苍蝇、升腾的臭气和水里的倒影。一个 Three.js 互动实验。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M7 34C0 31 4 24 9 23C5 20 10 15 15 14C20 12 21 8 17 4C24 4 31 11 27 15Q36 16 32 24C39 25 39 34 32 34Z' fill='%23613a1f'/%3E%3C/svg%3E">
+  <title>bianbian</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="swirl" viewBox="0 0 40 40">
+      <path d="M9.1 23c-3.6-3.7-.3-7.4 5.1-9 5-1.5 6.3-5.5 3.6-10 7.9.9 12.4 7.7 8 12.3-2.4 2.6-6.5 3.3-10 3.5"/>
+      <path d="M27.7 14c3.3.6 5.7 3.2 4.4 6.4-1.4 3.8-8.2 6.5-18.7 6.5M30.9 22.6c4.7.5 6.8 3.7 5.7 7-1.3 4.1-8 5.5-16.5 5.5C9.7 35.1 3 33.3 3 28.5c0-4.6 5-6.3 8.3-6.7"/>
+    </symbol>
+    <symbol id="shutter" viewBox="0 0 24 24"><path d="M8.4 5.6 10 3.5h4l1.6 2.1h3.8A2.6 2.6 0 0 1 22 8.2v9.2a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 17.4V8.2a2.6 2.6 0 0 1 2.6-2.6Z"/><circle cx="12" cy="12.5" r="4.1"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3.5 9V4.6q0-1.1 1.1-1.1H9m6 0h4.4q1.1 0 1.1 1.1V9m0 6v4.4q0 1.1-1.1 1.1H15m-6 0H4.6q-1.1 0-1.1-1.1V15"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h5q1 0 1-1V3m6 0v5q0 1 1 1h5m0 6h-5q-1 0-1 1v5m-6 0v-5q0-1-1-1H3"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><rect x="5.6" y="4.6" width="4.3" height="14.8" rx="1.3" fill="currentColor" stroke="none"/><rect x="14.1" y="4.6" width="4.3" height="14.8" rx="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6.4 5.4q0-2.6 2.2-1.3l11 6.7q1.9 1.2 0 2.4l-11 6.7q-2.2 1.3-2.2-1.3Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="orbit" viewBox="0 0 24 24"><path d="M8.1 17C4.3 16.1 2 14.4 2 12c0-3.1 4.5-5.5 10-5.5S22 8.9 22 12c0 2.5-3 4.5-7.2 5.2m2.2-3-3.2 3.2 3.8 2.4"/><circle cx="12" cy="11.9" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3.6 9a8.6 8.6 0 1 1 .6 7.7M3.5 3.9V9h5.1"/></symbol>
+    <symbol id="tuning" viewBox="0 0 24 24"><path d="M3 7.5h3m5 0h10m-18 9h10m5 0h3"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="15.5" cy="16.5" r="2.5"/></symbol>
+    <symbol id="dismiss" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <main>
+    <canvas id="viewer" aria-label="可旋转的三维大便模型，周围有苍蝇、臭气和水迹" tabindex="0"></canvas>
+    <header><h1><svg><use href="#swirl"/></svg>bianbian</h1>
+      <div class="utilities controls">
+        <button id="capture" aria-label="保存图片"><svg><use href="#shutter"/></svg></button>
+        <button id="fullscreen" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+      </div>
+    </header>
+    <div id="load" role="status"><svg><use href="#swirl"/></svg>
+      <progress max="6" value="0" aria-label="加载进度"></progress>
+      <span id="status">正在加载场景</span>
+    </div>
+    <div class="dock controls">
+      <section id="panel" aria-label="场景设置" hidden>
+        <div class="panel-heading"><h2>场景设置</h2><button id="close" aria-label="关闭"><svg><use href="#dismiss"/></svg></button></div>
+        <label>顶光强度<input data-key="keyPower" type="range" min="0" max="1.8" step=".01" value="1"><output>100%</output></label>
+        <label>臭气浓度<input data-key="odour" type="range" min="0" max="2.8" step=".01" value="1"><output>100%</output></label>
+        <hr>
+        <label>苍蝇<input data-key="flies" type="checkbox" role="switch" checked></label>
+        <label>地面积水<input data-key="hasWater" type="checkbox" role="switch" checked></label>
+        <label>屏幕空间反射 <small>SSR</small><input data-key="useSSR" type="checkbox" role="switch" checked></label>
+        <label>实时光线追踪<input data-key="useRT" type="checkbox" role="switch" checked></label>
+      </section>
+      <nav aria-label="场景控制">
+        <button id="animate" aria-label="暂停动画"><svg><use href="#pause"/></svg></button>
+        <button id="turn" aria-label="自动环绕" aria-pressed="false"><svg><use href="#orbit"/></svg></button>
+        <button id="reset" aria-label="视角复位"><svg><use href="#home"/></svg></button>
+        <i></i>
+        <button id="settings" aria-label="场景设置" aria-expanded="false" aria-controls="panel"><svg><use href="#tuning"/></svg>调节</button>
+      </nav>
+    </div>
+    <div class="hint controls"><span>拖动旋转</span><b></b><span>滚轮缩放</span></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
