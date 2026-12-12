@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="转动、放大，看看白色展台上盘旋的苍蝇、升腾的臭气和水里的倒影。一个 Three.js 互动实验。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M7 34C0 31 4 24 9 23C5 20 10 15 15 14C20 12 21 8 17 4C24 4 31 11 27 15Q36 16 32 24C39 25 39 34 32 34Z' fill='%23613a1f'/%3E%3C/svg%3E">
-  <title>bianbian</title>
+  <title>炫光便便</title>
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
@@ -34,7 +34,7 @@
   </svg>
   <main>
     <canvas id="viewer" aria-label="可旋转的三维大便模型，周围有苍蝇、臭气和水迹" tabindex="0"></canvas>
-    <header><h1><svg><use href="#swirl"/></svg>bianbian</h1>
+    <header><h1><svg><use href="#swirl"/></svg>炫光便便</h1>
       <div class="utilities controls">
         <button id="capture" aria-label="保存图片"><svg><use href="#shutter"/></svg></button>
         <button id="fullscreen" aria-label="全屏"><svg><use href="#expand"/></svg></button>
@@ -55,6 +55,7 @@
     <div class="dock controls">
       <section id="panel" aria-label="场景设置" hidden>
         <div class="panel-heading"><h2>场景设置</h2><button id="close" aria-label="关闭"><svg><use href="#dismiss"/></svg></button></div>
+        <label>炫光灯效<input data-key="disco" type="checkbox" role="switch" checked></label>
         <label>高清模式 <small id="modeInfo" aria-live="polite">4K</small><input data-key="hd" type="checkbox" role="switch"></label>
         <label>顶光强度<input data-key="keyPower" type="range" min="0" max="1.8" step=".01" value="1"><output>100%</output></label>
         <label>臭气浓度<input data-key="odour" type="range" min="0" max="2.8" step=".01" value="1"><output>100%</output></label>

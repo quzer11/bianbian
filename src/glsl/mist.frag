@@ -19,15 +19,43 @@ float plume(vec3 p){
     float wisp=smoothstep(.31,.71,turb);
     return mass*wisp*wisp*smoothstep(.68,1.58,p.y)*(1.-smoothstep(2.12,3.39,p.y));
 }
+// Analytic closest approach of the view ray to each spotlight axis.
+// Limit the lit path to the first opaque surface, and keep the color
+// additive in front of the subject while giving haze a tinted extinction.
+vec4 shafts(vec4 mist,vec3 rd,float limit){
+    if(disco<.5)return mist;
+    for(int i=0;i<3;i++){
+        vec3 delta=eye-bulbs[i];
+        vec3 axis=axes[i];
+        float a=dot(rd,axis);
+        float loc=(dot(delta,axis)*a-dot(delta,rd))/max(.012,1.-a*a);
+        float t=clamp(loc,.0,limit);
+        vec3 q=delta+rd*t;
+        float z=dot(q,axis);
+        float w=max(.002,z*.168);
+        float x=length(q-z*axis)/w;
+        float h=q.y+bulbs[i].y;
+        if(z<=0.||x>=1.7||h<.0)continue;
+        float core=1.-smoothstep(.1,1.,x);
+        float glow=1.-smoothstep(.0,1.7,x);
+        float streak=noise3(vec3((q.xz/z-axis.xz)*24.,14.+now*.18));
+        float density=(.56*core+.15*glow)*(.53+.85*streak)*power[i];
+        float visible=smoothstep(-w,w,limit-loc)*smoothstep(.0,.35,z);
+        float weight=clamp(density*visible*keyPower*smoothstep(.0,2.45,h),.0,.74);
+        mist=mix(mist,vec4(colors[i]*.91+.095,1.),weight);
+    }
+    return mist;
+}
 void main(){
     vec3 rd=normalize(unproject(coord,.6)-eye);
     vec3 lamp=vec3(-.35,5.2,.53);
     vec3 toLamp=normalize(lamp);
     float end=length(unproject(coord,texture2D(depthTex,coord).r)-eye);
+    float limit=end;
     vec3 center=vec3(0.,2.44,0.);
     float closest=dot(center-eye,rd);
     float radius2=9.24-dot(eye+rd*closest-center,eye+rd*closest-center);
-    if(radius2<=0.){gl_FragColor=vec4(0.);return;}
+    if(radius2<=0.){gl_FragColor=shafts(vec4(0.),rd,limit);return;}
     float span=sqrt(radius2), start=max(.0,closest-span);
     end=min(end,closest+span);
     float stride=(closest+span-start)/float(samples);
@@ -54,12 +82,12 @@ void main(){
         float cone=1.-smoothstep(.139,.218,r);
         float streak=noise3(vec3(dot(l.xz,normalize(vec2(.91,-.413)))/dz*46.,.12*now,31.));
         float shaft=cone*(.45+1.29*streak)*smoothstep(.14,2.3,p.y);
-        float scatter=shaft*(.003+.254*smoothstep(1.93,3.,p.y))*keyPower*phase;
+        float scatter=mix(1.,.42,disco)*shaft*(.003+.254*smoothstep(1.93,3.,p.y))*keyPower*phase;
         float absorb=1.-exp(-(haze+scatter)*stride);
         vec3 green=mix(vec3(.23,.289,.044),vec3(.535,.615,.172),cone*.57+.31*noise3(p*3.));
         vec3 tint=(haze*green+scatter*vec3(3.1,2.96,2.75))/max(.0001,haze+scatter);
         light+=trans*absorb*tint;
         trans*=1.-absorb;
     }
-    gl_FragColor=vec4(light,1.-trans);
+    gl_FragColor=shafts(vec4(light,1.-trans),rd,limit);
 }

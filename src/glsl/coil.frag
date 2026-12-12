@@ -1,3 +1,4 @@
+layout(location=1) out vec4 packedNormal;
 varying vec3 world, norm;
 varying vec2 painted;
 void main(){
@@ -15,4 +16,5 @@ void main(){
     }
     #endif
     gl_FragColor=vec4(shade(world,n,V,painted,lod,visibility),1.);
+    packedNormal=vec4(.5+.5*detailNormal,painted.x);
 }

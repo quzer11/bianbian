@@ -46,7 +46,7 @@ const large=asset('detail',hd,'.bin')
 // Only the opening angle is embedded on the mobile landing page. Split the
 // source atlas into frames to avoid a large 3960x3300 bitmap allocation.
 import sharp from 'sharp'
-import {transform} from 'esbuild'
+import {build as bundle} from 'esbuild'
 const atlas=readFileSync('public/data/turn.webp')
 const frames=[]
 const header=Buffer.alloc(23*4)
@@ -58,7 +58,7 @@ for(let i=1;i<24;i++){
 }
 const turn=Buffer.concat([header,...frames])
 const turnsFile=asset('angles',turn,'.bin')
-const poster=await sharp('public/data/opening.webp').resize(704).webp({quality:54,effort:6}).toBuffer()
+const poster=await sharp('public/data/opening.webp').resize(1000).webp({quality:62,effort:6}).toBuffer()
 const marks=source.match(/<svg class="symbols"[^>]*>([\s\S]*?)<\/svg>/)[1]
 const insects=source.match(/<div id="firstFrame"[^>]*>\s*<img[^>]*>([\s\S]*?)<\/div>/)[1]
 const shell=readFileSync('src/instant.html','utf8')
@@ -66,12 +66,17 @@ const shell=readFileSync('src/instant.html','utf8')
   .replace('<!--FLIES-->',insects)
   .replace('POSTER','data:image/webp;base64,'+poster.toString('base64'))
   .replace(/\n +/g,'')
-const script=(await transform(readFileSync('src/instant.js','utf8'),{minify:true,format:'iife',target:'es2020'})).code
+const script=(await bundle({entryPoints:['src/instant.js'],write:false,bundle:true,minify:true,format:'iife',target:'es2020'})).outputFiles[0].text
+const channels=await Promise.all(['height','albedo'].map(k=>sharp('public/maps/'+k+'.jpg').resize(256,256).greyscale().raw().toBuffer()))
+const material='data:image/webp;base64,'+(await sharp(Buffer.concat(channels),{raw:{width:256,height:512,channels:1}}).webp({quality:55,effort:6}).toBuffer()).toString('base64')
+const mesh=gzipSync(readFileSync('public/data/micro.bin'),{level:9}).toString('base64')
+const shadow=gzipSync(readFileSync('public/data/soft.bin'),{level:9}).toString('base64')
+
 const start='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
 const online=start+'<link rel="preload" href="'+first+'" as="fetch" crossorigin><script>window.miniHost=true;window.assetsLite="'+first+'";window.assetsHD="'+large+'"</script></head><body><script type="module" src="'+run+'" onerror="parent.failViewer()"></script></body></html>'
 const local=start+'</head><body><script>window.miniHost=true;window.bianbianData='+JSON.stringify({lite:lite.toString('base64'),hd:hd.toString('base64')})+'</script><script type="module">'+app+'</script></body></html>'
 function page(live,angles){
-  const code='const CONFIG='+JSON.stringify({live,angles}).replace(/<\/script/gi,'<\\/script')+';'+script
+  const code='const CONFIG='+JSON.stringify({mesh,shadow,material,live,angles}).replace(/<\/script/gi,'<\\/script')+';'+script
   return shell.replace('/*START*/',()=>code)
 }
 const web=page(online,turnsFile)

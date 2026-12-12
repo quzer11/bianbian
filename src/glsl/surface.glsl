@@ -41,11 +41,13 @@ vec3 studioLight(vec3 n,vec3 v,vec3 l,vec3 base,vec3 f0,float rough,float spread
     vec3 F=mix(f0,vec3(1.),pow5(1.-vh));
     return nl*(base*.31831*(1.-F)+D*vis*F);
 }
+vec3 detailNormal;
 vec3 shade(vec3 point,vec3 normal,vec3 V,vec2 irradiance,float lod,float visibility){
     vec3 p=point/1.70, w=weights(normal);
     vec3 m=triplanar(orm,p,w,lod);
     vec3 col=triplanar(pigment,p,w,lod);
     vec3 n=bumpy(p,normal,w,lod);
+    detailNormal=n;
     float metal=m.b, r=clamp(m.g*.88,.18,.78);
     float ambient=irradiance.x, direct=irradiance.y;
     vec3 base=col*(1.-metal)*vec3(.79,.69,.63);

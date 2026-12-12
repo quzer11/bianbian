@@ -1,3 +1,6 @@
+import { danceRig } from './lighting.js'
+import disco from './glsl/disco.glsl?raw'
+import relight from './glsl/relight.frag?raw'
 import { createDust } from './dust.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -25,9 +28,9 @@ function noiseVolume(){
   t.needsUpdate=true
   return t
 }
-function buffer(depth=true){
+function buffer(depth=true,count=1){
   return new T.WebGLRenderTarget(1,1,{
-    depthBuffer:depth,
+    count,depthBuffer:depth,
     depthTexture:depth?new T.DepthTexture(1,1):null,
     colorSpace:depth?T.SRGBColorSpace:T.NoColorSpace
   })
@@ -46,14 +49,6 @@ void main(){
   coord=uv;
   gl_Position=vec4(position.xy,0.,1.);
 }`
-const copy=`
-varying vec2 coord;
-uniform sampler2D colorTex,depthTex;
-void main(){
-  gl_FragColor=texture2D(colorTex,coord);
-  gl_FragDepth=texture2D(depthTex,coord).r;
-}`
-
 export async function setup(canvas){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'default',alpha:false})
   renderer.setClearColor(0x291205)
@@ -86,7 +81,8 @@ export async function setup(canvas){
   let dirty=true, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches
   let needsFrame=true, time=0, last=0, next=0, lastFog=-1, settleAt=0
   const vp=new T.Matrix4(), inv=new T.Matrix4()
-  const inputs={...maps,wetTex:createWetMap(),eddies:noiseVolume(),samples:24,useRT:0,useSSR:1,hasWater:1,
+  const rig=danceRig()
+  const inputs={...rig.uniforms,...maps,wetTex:createWetMap(),eddies:noiseVolume(),samples:24,useRT:0,useSSR:1,hasWater:1,
     now:0,odour:1,keyPower:1,worldToClip:vp,clipToWorld:inv,eye:camera.position}
   const u=Object.fromEntries(Object.entries(inputs).map(([k,value])=>[k,{value}]))
   const casts='#define BVH_STACK_DEPTH 36\n#ifdef TRACE_RAYS\n'+shaderStructs+shaderIntersectFunction+'\n#endif\n'+surface
@@ -105,7 +101,10 @@ export async function setup(canvas){
 
   // Static light transport is cached between camera changes. Wings, trajectories
   // and moving volumes still update against the same depth every frame.
-  const beauty=buffer(), studio=buffer(), live=buffer(), vapor=buffer(false)
+  const beauty=buffer(true,2), studio=buffer(), live=buffer(), vapor=buffer(false)
+  // Retain bump-mapped normals for animated lighting, without an extra draw.
+  beauty.textures[1].colorSpace=T.NoColorSpace
+  u.normalsTex={value:beauty.textures[1]}
   const ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const quad=new T.Mesh(new T.PlaneGeometry(2,2))
   quad.frustumCulled=false
@@ -122,8 +121,8 @@ export async function setup(canvas){
     return run
   }
   const reflect=pass(beauty,casts+screen+floor,studio)
-  const background=pass(studio,copy,live)
-  const fog=pass(studio,screen+mist,vapor)
+  const background=pass(studio,screen+disco+relight,live)
+  const fog=pass(studio,screen+disco+mist,vapor)
   const composite=pass(live,combine,null)
   let panelOpen=false
   function framing(){
@@ -157,6 +156,9 @@ export async function setup(canvas){
   }
   resize()
   addEventListener('resize',resize)
+  let dragging=false
+  controls.addEventListener('start',()=>{dragging=true;next=0})
+  controls.addEventListener('end',()=>{dragging=false;next=0})
   controls.addEventListener('change',()=>{
     dirty=true
     if(trace)settleAt=performance.now()+130
@@ -208,6 +210,13 @@ export async function setup(canvas){
       reflect()
       dirty=false
     }
+    if(u.disco.value){
+      rig.update(time,camera.aspect)
+      const [left,right,overhead]=rig.uniforms.colors
+      key.color.set(0xfff6ea).lerp(overhead,.32)
+      fill.color.set(0xfffaf4).lerp(left,.52)
+      hair.color.set(0xf1f7ff).lerp(right,.52)
+    }
     background()
     renderer.render(moving,camera)
     if(refresh||needsFrame||time-lastFog>=(hd?.032:.062)){
@@ -220,7 +229,7 @@ export async function setup(canvas){
   let slow=0
   function animate(ts){
     if(document.hidden || (ts<next-2&&!needsFrame))return
-    const step=hd?1000/60:1000/30
+    const step=hd||dragging?1000/60:1000/30
     const elapsed=ts-last
     const dt=Math.min(.09,Math.max(0,elapsed*.001))
     if(!hd&&playing&&elapsed>44&&elapsed<500)slow++
@@ -258,7 +267,12 @@ export async function setup(canvas){
       if(k==='flies')flies.group.visible=!!v
       else u[k].value=+v
       if(k==='keyPower')key.intensity=105*v
-      if(k!=='flies'&&k!=='odour')dirty=true
+      if(k==='disco'&&!v){
+        key.color.set(0xfff6ea)
+        fill.color.set(0xfffaf4)
+        hair.color.set(0xf1f7ff)
+      }
+      if(k!=='flies'&&k!=='odour'&&k!=='disco')dirty=true
       needsFrame=true
     },
     capture(){

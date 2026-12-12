@@ -97,6 +97,11 @@ async function start(){
   try{
     const engine=await setup(viewer)
     bind(engine)
+    if(window.miniHost&&window.parent.miniLights){
+      const on=window.parent.miniLights()
+      document.querySelector('[data-key="disco"]').checked=on
+      engine.set('disco',on)
+    }
     if(window.miniHost){
       const back=document.createElement('button')
       back.textContent='‹ 轻量模式'
